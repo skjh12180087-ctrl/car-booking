@@ -24,24 +24,28 @@
       <div class="w-8 h-8 rounded-lg bg-[#002c5f] text-white flex items-center justify-center font-black text-sm">CAR</div>
       <div>
         <h1 class="text-sm sm:text-base font-extrabold text-slate-900 leading-tight">법인차량 배차·예약 시스템</h1>
-        <p class="text-[11px] text-slate-500 hidden sm:block">1호차(K5) · 2호차(카니발) 실시간 배차 현황</p>
+        <p class="text-[11px] text-slate-500 hidden sm:block">1호차(K5) · 2호차(카니발) 다일·당일 배차 현황</p>
       </div>
     </div>
-    <div class="flex items-center gap-2">
-      <span id="sync-badge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">동기화 대기</span>
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <span id="sync-badge" class="hidden sm:inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">동기화 대기</span>
       <button onclick="fetchData()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700" title="새로고침">🔄</button>
-      <button onclick="openCarSettings()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700">⚙️ 차량설정</button>
-      <button onclick="openBookingModal()" class="px-3.5 py-1.5 rounded-lg bg-[#0055b8] hover:bg-[#004494] text-white text-xs font-bold shadow-sm">+ 차량 예약</button>
+      <button id="btn-admin-toggle" onclick="toggleAdmin()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700">🔒 Admin</button>
+      <button id="btn-car-settings" onclick="openCarSettings()" class="hidden px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-xs font-bold text-amber-800">⚙️ 차량설정</button>
+      <button onclick="openNewBookingModal()" class="px-3.5 py-1.5 rounded-lg bg-[#0055b8] hover:bg-[#004494] text-white text-xs font-bold shadow-sm">+ 차량 예약</button>
     </div>
   </div>
 </header>
 
 <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-5 space-y-5">
 
-  <!-- 차량 실시간 상태 카드 -->
+  <div id="admin-banner" class="hidden bg-amber-50 border border-amber-300 rounded-xl px-4 py-2.5 flex items-center justify-between text-xs text-amber-900">
+    <div><b>🛡️ 관리자(Admin) 모드 활성화됨:</b> 기존 예약 내용 수정, 강제 취소 및 차량 정보 변경이 가능합니다.</div>
+    <button onclick="logoutAdmin()" class="underline font-bold">해제</button>
+  </div>
+
   <section id="car-status-cards" class="grid grid-cols-1 md:grid-cols-2 gap-4"></section>
 
-  <!-- 날짜 및 탭 컨트롤 -->
   <section class="bg-white border border-slate-200 rounded-2xl p-4 card-shadow space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
       <div class="flex items-center gap-2">
@@ -56,24 +60,23 @@
       </div>
     </div>
 
-    <!-- 일간 타임라인 뷰 -->
     <div id="view-daily" class="overflow-x-auto"></div>
-
-    <!-- 주간 배차표 뷰 -->
     <div id="view-weekly" class="hidden overflow-x-auto"></div>
   </section>
 
-  <!-- 운행 및 예약 내역 리스트 -->
   <section class="bg-white border border-slate-200 rounded-2xl p-4 card-shadow space-y-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <h2 class="text-sm font-extrabold text-slate-900">📋 전체 예약 및 운행 기록</h2>
+      <div>
+        <h2 class="text-sm font-extrabold text-slate-900">📋 전체 예약 및 운행 기록</h2>
+        <p class="text-[11px] text-slate-500">당일 및 여러 날(다일) 대여 모두 지원합니다. 일반 사용자는 예약 등록 및 반납 처리만 가능합니다.</p>
+      </div>
       <div class="flex items-center gap-2">
         <select id="filter-car" onchange="renderHistory()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-medium">
           <option value="all">전체 차량</option>
           <option value="car1">1호차 (K5)</option>
           <option value="car2">2호차 (카니발)</option>
         </select>
-        <button onclick="exportCSV()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">📥 운행일지(CSV) 다운로드</button>
+        <button onclick="exportCSV()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">📥 운행일지(CSV)</button>
       </div>
     </div>
     <div class="overflow-x-auto">
@@ -82,11 +85,11 @@
           <tr class="bg-slate-50 border-y border-slate-200 text-slate-600">
             <th class="p-2.5">상태</th>
             <th class="p-2.5">차량</th>
-            <th class="p-2.5">운행일시</th>
+            <th class="p-2.5">운행기간/시간</th>
             <th class="p-2.5">예약자 / 연락처</th>
             <th class="p-2.5">동승자</th>
             <th class="p-2.5">목적지 / 용무</th>
-            <th class="p-2.5">반납정보</th>
+            <th class="p-2.5">반납정보 (주행/하이패스/주차)</th>
             <th class="p-2.5 text-right">관리</th>
           </tr>
         </thead>
@@ -96,94 +99,142 @@
   </section>
 </main>
 
-<!-- 예약 등록/수정 모달 -->
+<!-- 신규 예약 & 관리자 수정 모달 (시작일~반납일 다일 지원) -->
 <div id="booking-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
   <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
     <div class="flex justify-between items-center border-b border-slate-100 pb-3">
-      <h3 id="modal-booking-title" class="text-base font-extrabold text-slate-900">법인차량 예약하기</h3>
+      <h3 id="modal-booking-title" class="text-base font-extrabold text-slate-900">법인차량 신규 예약</h3>
       <button onclick="closeModal('booking-modal')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
     </div>
     <input type="hidden" id="b-id">
+    <div id="readonly-notice" class="hidden bg-slate-100 text-slate-600 p-2.5 rounded-xl text-[11px]">
+      ℹ️ 일반 모드에서는 등록된 예약을 수정할 수 없습니다. 변경이 필요하면 관리자에게 문의해 주세요.
+    </div>
     <div class="space-y-3 text-xs">
       <div>
         <label class="block font-bold text-slate-700 mb-1">차량 선택 *</label>
-        <select id="b-car" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-bold"></select>
+        <select id="b-car" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-bold disabled:bg-slate-100"></select>
       </div>
-      <div class="grid grid-cols-3 gap-2">
+      <div class="grid grid-cols-2 gap-2">
         <div>
-          <label class="block font-bold text-slate-700 mb-1">사용일자 *</label>
-          <input type="date" id="b-date" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-semibold">
+          <label class="block font-bold text-slate-700 mb-1">출발일 *</label>
+          <input type="date" id="b-start-date" onchange="syncEndDateIfNeeded()" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-semibold disabled:bg-slate-100">
         </div>
         <div>
-          <label class="block font-bold text-slate-700 mb-1">시작시간 *</label>
-          <select id="b-start" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-semibold"></select>
+          <label class="block font-bold text-slate-700 mb-1">반납일 (당일이면 동일) *</label>
+          <input type="date" id="b-end-date" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-semibold disabled:bg-slate-100">
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">출발시간 *</label>
+          <select id="b-start" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-semibold disabled:bg-slate-100"></select>
         </div>
         <div>
           <label class="block font-bold text-slate-700 mb-1">반납시간 *</label>
-          <select id="b-end" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-semibold"></select>
+          <select id="b-end" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-semibold disabled:bg-slate-100"></select>
         </div>
       </div>
       <div class="grid grid-cols-2 gap-2">
         <div>
           <label class="block font-bold text-slate-700 mb-1">예약자 (성명/부서) *</label>
-          <input type="text" id="b-user" placeholder="예: 홍길동 차장 / 영업팀" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+          <input type="text" id="b-user" placeholder="예: 홍길동 차장 / 영업팀" class="w-full border border-slate-300 rounded-xl px-3 py-2 disabled:bg-slate-100">
         </div>
         <div>
           <label class="block font-bold text-slate-700 mb-1">연락처 (조율용) *</label>
-          <input type="text" id="b-contact" placeholder="예: 010-1234-5678" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+          <input type="text" id="b-contact" placeholder="예: 010-1234-5678" class="w-full border border-slate-300 rounded-xl px-3 py-2 disabled:bg-slate-100">
         </div>
       </div>
       <div>
         <label class="block font-bold text-slate-700 mb-1">동승자 (없으면 비워둠)</label>
-        <input type="text" id="b-passengers" placeholder="예: 김대리, 이과장 (총 3명 탑승)" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+        <input type="text" id="b-passengers" placeholder="예: 김대리, 이과장 (총 3명 탑승)" class="w-full border border-slate-300 rounded-xl px-3 py-2 disabled:bg-slate-100">
       </div>
       <div>
         <label class="block font-bold text-slate-700 mb-1">목적지 *</label>
-        <input type="text" id="b-dest" placeholder="예: 군산공장 / 거래처 미팅(대전)" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+        <input type="text" id="b-dest" placeholder="예: 군산공장 / 거래처 미팅(대전)" class="w-full border border-slate-300 rounded-xl px-3 py-2 disabled:bg-slate-100">
       </div>
       <div>
         <label class="block font-bold text-slate-700 mb-1">운행 용무 및 합승/조율 메모</label>
-        <input type="text" id="b-purpose" placeholder="예: 오전 군산 출장 (동승 가능, 연락주세요)" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+        <input type="text" id="b-purpose" placeholder="예: 1박 2일 출장 (동승 가능, 연락주세요)" class="w-full border border-slate-300 rounded-xl px-3 py-2 disabled:bg-slate-100">
       </div>
     </div>
     <div class="flex gap-2 pt-2">
-      <button id="btn-delete-booking" onclick="deleteBooking()" class="hidden px-4 py-2.5 rounded-xl bg-red-50 text-red-600 font-bold text-xs hover:bg-red-100">예약취소</button>
-      <button onclick="saveBooking()" id="btn-save-booking" class="flex-1 py-2.5 rounded-xl bg-[#0055b8] hover:bg-[#004494] text-white font-bold text-sm">저장하기</button>
+      <button id="btn-delete-booking" onclick="adminDeleteBooking()" class="hidden px-4 py-2.5 rounded-xl bg-red-600 text-white font-bold text-xs hover:bg-red-700">예약삭제(Admin)</button>
+      <button id="btn-save-booking" onclick="saveBooking()" class="flex-1 py-2.5 rounded-xl bg-[#0055b8] hover:bg-[#004494] text-white font-bold text-sm">예약 등록하기</button>
+      <button id="btn-close-readonly" onclick="closeModal('booking-modal')" class="hidden flex-1 py-2.5 rounded-xl bg-slate-200 text-slate-700 font-bold text-sm">닫기</button>
     </div>
   </div>
 </div>
 
 <!-- 반납 처리 모달 -->
 <div id="return-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
-  <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl">
-    <div class="flex justify-between items-center border-b border-slate-100 pb-2">
-      <h3 class="text-base font-extrabold text-slate-900">차량 반납 확인</h3>
+  <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
+    <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+      <div>
+        <h3 class="text-base font-extrabold text-slate-900">차량 반납 기록 입력</h3>
+        <p id="r-summary" class="text-[11px] text-slate-500 mt-0.5"></p>
+      </div>
       <button onclick="closeModal('return-modal')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
     </div>
     <input type="hidden" id="r-id">
+
     <div class="space-y-3 text-xs">
-      <div>
-        <label class="block font-bold text-slate-700 mb-1">반납 시 누적 주행거리 (km)</label>
-        <input type="number" id="r-mileage" placeholder="예: 45230" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+      <div class="bg-blue-50/70 border border-blue-200 rounded-xl p-3.5 space-y-3">
+        <div class="font-extrabold text-blue-900 text-[12px]">📌 필수 입력 사항 (미입력 시 반납 불가)</div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">최종 누적 주행거리 (km) *</label>
+            <input type="number" id="r-mileage" placeholder="예: 45230" class="w-full border border-slate-300 bg-white rounded-xl px-3 py-2 font-bold">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">하이패스 카드 잔액 (원) *</label>
+            <input type="number" id="r-hipass-bal" placeholder="예: 24500" class="w-full border border-slate-300 bg-white rounded-xl px-3 py-2 font-bold">
+          </div>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">반납 주차 장소 *</label>
+          <input type="text" id="r-parking" placeholder="예: 본사 지하 2층 B4 구역" class="w-full border border-slate-300 bg-white rounded-xl px-3 py-2 font-semibold">
+        </div>
       </div>
-      <label class="flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
-        <input type="checkbox" id="r-fuel" class="rounded text-blue-600">
-        <span>주유 및 하이패스 카드 원위치 확인 완료</span>
-      </label>
-      <div>
-        <label class="block font-bold text-slate-700 mb-1">주차 위치 및 특이사항</label>
-        <input type="text" id="r-note" placeholder="예: 지하 2층 B3 구역 주차 / 이상없음" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+        <div class="font-extrabold text-slate-700 text-[12px]">➕ 선택 입력 사항 (해당 시에만 체크/입력)</div>
+        <div class="space-y-1.5">
+          <label class="flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+            <input type="checkbox" id="chk-hipass" onchange="toggleOptional('hipass')" class="rounded text-blue-600">
+            <span>하이패스 충전함</span>
+          </label>
+          <input type="text" id="r-hipass-charge" placeholder="충전 금액 입력 (예: 30,000원 충전)" class="hidden w-full border border-slate-300 bg-white rounded-lg px-3 py-1.5">
+        </div>
+        <div class="space-y-1.5">
+          <label class="flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+            <input type="checkbox" id="chk-fuel" onchange="toggleOptional('fuel')" class="rounded text-blue-600">
+            <span>주유함</span>
+          </label>
+          <input type="text" id="r-fuel-info" placeholder="주유 금액/리터 입력 (예: 50,000원 주유)" class="hidden w-full border border-slate-300 bg-white rounded-lg px-3 py-1.5">
+        </div>
+        <div>
+          <label class="flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+            <input type="checkbox" id="chk-wash" class="rounded text-blue-600">
+            <span>세차함</span>
+          </label>
+        </div>
+        <div class="pt-1">
+          <label class="block font-bold text-slate-600 mb-1">기타 특이사항 (선택)</label>
+          <input type="text" id="r-note" placeholder="차량 이상 유무, 워셔액 보충 등 메모" class="w-full border border-slate-300 bg-white rounded-lg px-3 py-1.5">
+        </div>
       </div>
     </div>
-    <button onclick="submitReturn()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">반납 완료 처리</button>
+
+    <button id="btn-submit-return" onclick="submitReturn()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm">반납 완료 처리</button>
   </div>
 </div>
 
-<!-- 차량 설정 모달 -->
+<!-- 관리자 전용 차량 설정 모달 -->
 <div id="car-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
   <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl">
     <div class="flex justify-between items-center border-b border-slate-100 pb-2">
-      <h3 class="text-base font-extrabold text-slate-900">법인차량 정보 설정</h3>
+      <h3 class="text-base font-extrabold text-slate-900">법인차량 정보 설정 (Admin)</h3>
       <button onclick="closeModal('car-modal')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
     </div>
     <div id="car-settings-form" class="space-y-3 text-xs"></div>
@@ -192,7 +243,6 @@
 </div>
 
 <script>
-/* ===== 1. Apps Script 웹 앱 URL 적용 완료 ===== */
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw_4yM2aScpJ24zdJzR_d1U3iN-3lOCogR8IV4NOLAJUoRgLgFWaWrVOsjhvxZF0w8m/exec';
 const SHEET_KEY = 'company-car-2026';
 
@@ -202,17 +252,87 @@ let state = {
     { id: 'car2', name: '2호차', model: '기아 카니발', plate: '78나 9012' }
   ],
   bookings: [],
-  view: 'daily'
+  view: 'daily',
+  adminPass: sessionStorage.getItem('car_admin_pass') || ''
 };
 
 const $ = id => document.getElementById(id);
+const isAdmin = () => Boolean(state.adminPass);
 const todayStr = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 
-/* 시간 옵션 초기화 (07:00 ~ 22:00, 30분 단위) */
+/* 다일 기간 비교 유틸리티 */
+function bookingRange(b) {
+  const sd = String(b.startDate || b.date || '').slice(0, 10);
+  const ed = String(b.endDate || b.startDate || b.date || '').slice(0, 10);
+  const st = String(b.startTime || '00:00').slice(0, 5);
+  const et = String(b.endTime || '23:59').slice(0, 5);
+  return { startDate: sd, endDate: ed, start: `${sd} ${st}`, end: `${ed} ${et}` };
+}
+
+function isRangeOverlap(aStart, aEnd, bStart, bEnd) {
+  return aStart < bEnd && aEnd > bStart;
+}
+
+function coversDate(b, targetDate) {
+  const r = bookingRange(b);
+  return r.startDate <= targetDate && targetDate <= r.endDate;
+}
+
+function syncEndDateIfNeeded() {
+  const sd = $('b-start-date').value;
+  const ed = $('b-end-date').value;
+  if (sd && (!ed || ed < sd)) $('b-end-date').value = sd;
+}
+
+function updateAdminUI() {
+  const active = isAdmin();
+  $('admin-banner').classList.toggle('hidden', !active);
+  $('btn-car-settings').classList.toggle('hidden', !active);
+  $('btn-admin-toggle').innerText = active ? '🔓 Admin ON' : '🔒 Admin';
+  $('btn-admin-toggle').className = active
+    ? 'px-2.5 py-1.5 rounded-lg border border-amber-400 bg-amber-100 text-xs font-extrabold text-amber-900'
+    : 'px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700';
+}
+
+async function toggleAdmin() {
+  if (isAdmin()) { logoutAdmin(); return; }
+  const pw = prompt('관리자(Admin) 비밀번호를 입력하세요:');
+  if (!pw) return;
+  setSyncStatus('권한 확인 중...', 'loading');
+  try {
+    const res = await fetch(SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ key: SHEET_KEY, action: 'verifyAdmin', adminPass: pw })
+    });
+    const json = await res.json();
+    if (json.ok) {
+      state.adminPass = pw;
+      sessionStorage.setItem('car_admin_pass', pw);
+      updateAdminUI();
+      renderAll();
+      setSyncStatus('Admin 모드 활성화', 'ok');
+    } else {
+      alert('비밀번호가 일치하지 않습니다.');
+      setSyncStatus('실시간 동기화됨', 'ok');
+    }
+  } catch (e) {
+    alert('서버 연결에 실패했습니다.');
+    setSyncStatus('연결 오류', 'err');
+  }
+}
+
+function logoutAdmin() {
+  state.adminPass = '';
+  sessionStorage.removeItem('car_admin_pass');
+  updateAdminUI();
+  renderAll();
+}
+
 function initTimeSelects() {
   const times = [];
   for (let h = 7; h <= 22; h++) {
@@ -226,28 +346,32 @@ function initTimeSelects() {
 function setSyncStatus(text, type) {
   const el = $('sync-badge');
   el.innerText = text;
-  el.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full ' + (
+  el.className = 'hidden sm:inline-block text-[11px] font-semibold px-2.5 py-1 rounded-full ' + (
     type === 'ok' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
     type === 'loading' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
     'bg-red-50 text-red-700 border border-red-200'
   );
 }
 
-/* 구글 시트 데이터 조회 */
 async function fetchData() {
   setSyncStatus('동기화 중...', 'loading');
   try {
-    const res = await fetch(SCRIPT_URL);
+    const res = await fetch(SCRIPT_URL + '?t=' + Date.now());
     const json = await res.json();
     if (json.ok) {
       if (json.cars && json.cars.length) state.cars = json.cars;
-      state.bookings = (json.bookings || []).map(b => ({
-        ...b,
-        date: String(b.date).slice(0, 10),
-        startTime: String(b.startTime).slice(0, 5),
-        endTime: String(b.endTime).slice(0, 5),
-        fuelChecked: b.fuelChecked === 'Y' || b.fuelChecked === true
-      }));
+      state.bookings = (json.bookings || []).map(b => {
+        const sd = String(b.startDate || b.date || '').slice(0, 10);
+        const ed = String(b.endDate || sd).slice(0, 10);
+        return {
+          ...b,
+          startDate: sd,
+          endDate: ed,
+          startTime: String(b.startTime || '09:00').slice(0, 5),
+          endTime: String(b.endTime || '18:00').slice(0, 5),
+          carWash: b.carWash === 'Y' || b.carWash === true
+        };
+      });
       setSyncStatus('실시간 동기화됨', 'ok');
       renderAll();
     } else {
@@ -258,22 +382,21 @@ async function fetchData() {
   }
 }
 
-/* 구글 시트 데이터 전송 */
 async function postData(payload) {
   setSyncStatus('저장 중...', 'loading');
   try {
     const res = await fetch(SCRIPT_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ key: SHEET_KEY, ...payload })
+      body: JSON.stringify({ key: SHEET_KEY, adminPass: state.adminPass, ...payload })
     });
     const json = await res.json();
     if (!json.ok) {
-      if (json.error === 'CONFLICT') {
-        alert('방금 다른 직원이 해당 시간대에 먼저 예약을 완료했습니다. 현황을 새로고침합니다.');
-      } else {
-        alert('저장 중 오류가 발생했습니다.');
-      }
+      if (json.error === 'CONFLICT') alert('해당 기간/시간대에 이미 예약이 있습니다. 현황을 새로고침합니다.');
+      else if (json.error === 'INVALID_RANGE') alert('반납일시가 출발일시보다 늦어야 합니다.');
+      else if (json.error === 'EDIT_FORBIDDEN' || json.error === 'UNAUTHORIZED') alert('수정 권한이 없습니다. 관리자(Admin)로 로그인해 주세요.');
+      else if (json.error === 'MISSING_REQUIRED') alert('필수 반납 항목을 모두 입력해 주세요.');
+      else alert('처리 중 오류가 발생했습니다.');
       await fetchData();
       return false;
     }
@@ -286,20 +409,25 @@ async function postData(payload) {
   }
 }
 
-/* 상단 실시간 차량 상태 카드 */
 function renderStatusCards() {
   const now = new Date();
   const curDate = todayStr();
   const curTime = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  const curStamp = `${curDate} ${curTime}`;
 
   $('car-status-cards').innerHTML = state.cars.map(car => {
-    const active = state.bookings.find(b =>
-      b.carId === car.id && b.date === curDate && b.status !== 'returned' &&
-      b.startTime <= curTime && curTime < b.endTime
-    );
+    const active = state.bookings.find(b => {
+      if (b.carId !== car.id || b.status === 'returned') return false;
+      const r = bookingRange(b);
+      return r.start <= curStamp && curStamp < r.end;
+    });
     const next = state.bookings
-      .filter(b => b.carId === car.id && b.date === curDate && b.status !== 'returned' && b.startTime > curTime)
-      .sort((a, b) => a.startTime.localeCompare(b.startTime))[0];
+      .filter(b => b.carId === car.id && b.status !== 'returned' && bookingRange(b).start > curStamp)
+      .sort((a, b) => bookingRange(a).start.localeCompare(bookingRange(b).start))[0];
+
+    const lastReturned = state.bookings
+      .filter(b => b.carId === car.id && b.status === 'returned')
+      .sort((a, b) => bookingRange(b).end.localeCompare(bookingRange(a).end))[0];
 
     return `
       <div class="bg-white border border-slate-200 rounded-2xl p-4 card-shadow flex flex-col justify-between gap-3">
@@ -312,24 +440,29 @@ function renderStatusCards() {
             <div class="text-xs text-slate-400 mt-0.5">차량번호: ${esc(car.plate)}</div>
           </div>
           ${active
-            ? `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">🚗 운행 중 (~${active.endTime})</span>`
+            ? `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">🚗 운행 중 (~${active.endDate === curDate ? active.endTime : active.endDate.slice(5)})</span>`
             : `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">✅ 현재 예약 가능</span>`
           }
         </div>
-        <div class="bg-slate-50 rounded-xl p-3 text-xs space-y-1">
+        <div class="bg-slate-50 rounded-xl p-3 text-xs space-y-1.5">
           ${active
             ? `<div class="font-bold text-slate-800">운행자: ${esc(active.userName)} (${esc(active.contact)})</div>
                <div class="text-slate-600">목적지: ${esc(active.destination)} ${active.passengers ? `· 동승: ${esc(active.passengers)}` : ''}</div>`
-            : `<div class="text-slate-500">현재 주차장 대기 중입니다.</div>`
+            : `<div class="text-slate-600">
+                 ${lastReturned
+                   ? `최근 반납 위치: <b class="text-slate-900">${esc(lastReturned.parkingLocation)}</b> · 누적 ${Number(lastReturned.mileage).toLocaleString()}km · 하이패스 ${Number(lastReturned.hipassBalance).toLocaleString()}원`
+                   : '현재 주차장 대기 중입니다.'}
+               </div>`
           }
-          ${next ? `<div class="text-blue-700 font-semibold pt-1 border-t border-slate-200/60">다음 예약: ${next.startTime}~${next.endTime} (${esc(next.userName)} / ${esc(next.destination)})</div>` : ''}
+          ${next
+            ? `<div class="text-blue-700 font-semibold pt-1 border-t border-slate-200/60">다음 예약: ${next.startDate === curDate ? next.startTime : next.startDate.slice(5) + ' ' + next.startTime} (${esc(next.userName)} / ${esc(next.destination)})</div>`
+            : ''}
         </div>
       </div>
     `;
   }).join('');
 }
 
-/* 일간 타임라인 (08:00 ~ 20:00) */
 function renderDaily() {
   const date = $('selected-date').value;
   const hours = Array.from({ length: 13 }, (_, i) => i + 8);
@@ -344,26 +477,30 @@ function renderDaily() {
     <tbody class="divide-y divide-slate-200">`;
 
   state.cars.forEach(car => {
-    const dayBookings = state.bookings.filter(b => b.carId === car.id && b.date === date);
+    const dayBookings = state.bookings.filter(b => b.carId === car.id && coversDate(b, date));
     html += `<tr>
       <td class="p-3 border-r border-slate-200 bg-slate-50/50">
         <div class="font-extrabold text-slate-900">${esc(car.name)}</div>
         <div class="text-[11px] text-slate-500">${esc(car.model)}</div>
       </td>
       ${hours.map(h => {
-        const slotStart = `${String(h).padStart(2,'0')}:00`;
-        const slotEnd = `${String(h+1).padStart(2,'0')}:00`;
-        const found = dayBookings.find(b => b.startTime < slotEnd && b.endTime > slotStart);
+        const slotStart = `${date} ${String(h).padStart(2,'0')}:00`;
+        const slotEnd = `${date} ${String(h+1).padStart(2,'0')}:00`;
+        const found = dayBookings.find(b => {
+          const r = bookingRange(b);
+          return isRangeOverlap(slotStart, slotEnd, r.start, r.end);
+        });
         if (found) {
           const isReturned = found.status === 'returned';
-          return `<td onclick="openBookingModal('${found.id}')" class="p-1 border-r border-slate-100 cursor-pointer">
-            <div class="h-12 rounded-lg p-1.5 flex flex-col justify-center ${isReturned ? 'bg-slate-200 text-slate-600' : 'bg-blue-600 text-white'} hover:opacity-90" title="${esc(found.userName)} / ${esc(found.destination)}">
-              <div class="font-bold truncate">${esc(found.userName.split('/')[0])}</div>
+          const isMulti = found.startDate !== found.endDate;
+          return `<td onclick="openExistingBookingModal('${found.id}')" class="p-1 border-r border-slate-100 cursor-pointer">
+            <div class="h-12 rounded-lg p-1.5 flex flex-col justify-center ${isReturned ? 'bg-slate-200 text-slate-600' : 'bg-blue-600 text-white'} hover:opacity-90" title="${esc(found.userName)} (${found.startDate}~${found.endDate}) / ${esc(found.destination)}">
+              <div class="font-bold truncate">${esc(found.userName.split('/')[0])}${isMulti ? ' · 다일' : ''}</div>
               <div class="text-[10px] opacity-85 truncate">${esc(found.destination)}</div>
             </div>
           </td>`;
         }
-        return `<td onclick="openBookingModal(null, '${car.id}', '${slotStart}')" class="p-1 border-r border-slate-100 cursor-pointer hover:bg-blue-50/70 group">
+        return `<td onclick="openNewBookingModal('${car.id}', '${String(h).padStart(2,'0')}:00', '${date}')" class="p-1 border-r border-slate-100 cursor-pointer hover:bg-blue-50/70 group">
           <div class="h-12 rounded-lg flex items-center justify-center text-[10px] text-transparent group-hover:text-blue-600 font-bold">+예약</div>
         </td>`;
       }).join('')}
@@ -374,7 +511,6 @@ function renderDaily() {
   $('view-daily').innerHTML = html;
 }
 
-/* 주간 배차표 */
 function renderWeekly() {
   const base = new Date($('selected-date').value);
   const day = base.getDay();
@@ -405,17 +541,18 @@ function renderWeekly() {
       </td>
       ${days.map(d => {
         const list = state.bookings
-          .filter(b => b.carId === car.id && b.date === d.str)
-          .sort((a, b) => a.startTime.localeCompare(b.startTime));
+          .filter(b => b.carId === car.id && coversDate(b, d.str))
+          .sort((a, b) => bookingRange(a).start.localeCompare(bookingRange(b).start));
         return `<td class="p-1.5 border-r border-slate-100 align-top space-y-1 min-h-[80px]">
-          ${list.map(b => `
-            <div onclick="openBookingModal('${b.id}')" class="p-1.5 rounded-lg border cursor-pointer ${b.status === 'returned' ? 'bg-slate-100 border-slate-200 text-slate-500' : 'bg-blue-50 border-blue-200 text-blue-900 hover:bg-blue-100'}">
-              <div class="font-bold">${b.startTime}~${b.endTime}</div>
+          ${list.map(b => {
+            const isMulti = b.startDate !== b.endDate;
+            return `<div onclick="openExistingBookingModal('${b.id}')" class="p-1.5 rounded-lg border cursor-pointer ${b.status === 'returned' ? 'bg-slate-100 border-slate-200 text-slate-500' : 'bg-blue-50 border-blue-200 text-blue-900 hover:bg-blue-100'}">
+              <div class="font-bold">${isMulti ? `${b.startDate.slice(5)}~${b.endDate.slice(5)}` : `${b.startTime}~${b.endTime}`}</div>
               <div class="truncate font-semibold">${esc(b.userName)}</div>
               <div class="truncate text-[10px] opacity-80">${esc(b.destination)}</div>
-            </div>
-          `).join('')}
-          <button onclick="openBookingModal(null, '${car.id}', '09:00', '${d.str}')" class="w-full py-1 text-[10px] text-slate-400 hover:text-blue-600 hover:bg-slate-50 rounded">+ 추가</button>
+            </div>`;
+          }).join('')}
+          <button onclick="openNewBookingModal('${car.id}', '09:00', '${d.str}')" class="w-full py-1 text-[10px] text-slate-400 hover:text-blue-600 hover:bg-slate-50 rounded">+ 추가</button>
         </td>`;
       }).join('')}
     </tr>`;
@@ -425,12 +562,11 @@ function renderWeekly() {
   $('view-weekly').innerHTML = html;
 }
 
-/* 하단 전체 예약 내역 */
 function renderHistory() {
   const filter = $('filter-car').value;
   const list = state.bookings
     .filter(b => filter === 'all' || b.carId === filter)
-    .sort((a, b) => (b.date + b.startTime).localeCompare(a.date + a.startTime));
+    .sort((a, b) => bookingRange(b).start.localeCompare(bookingRange(a).start));
 
   if (!list.length) {
     $('history-tbody').innerHTML = `<tr><td colspan="8" class="p-6 text-center text-slate-400">등록된 예약 내역이 없습니다.</td></tr>`;
@@ -440,6 +576,13 @@ function renderHistory() {
   $('history-tbody').innerHTML = list.map(b => {
     const car = state.cars.find(c => c.id === b.carId) || { name: b.carId, model: '' };
     const isRet = b.status === 'returned';
+    const isMulti = b.startDate !== b.endDate;
+    const extras = [
+      b.hipassCharge ? `하이패스충전(${b.hipassCharge})` : '',
+      b.fuelInfo ? `주유(${b.fuelInfo})` : '',
+      b.carWash ? '세차완료' : ''
+    ].filter(Boolean).join(' · ');
+
     return `<tr class="hover:bg-slate-50">
       <td class="p-2.5">
         ${isRet
@@ -448,16 +591,23 @@ function renderHistory() {
         }
       </td>
       <td class="p-2.5 font-bold text-slate-800">${esc(car.name)} <span class="text-slate-400 font-normal">(${esc(car.model)})</span></td>
-      <td class="p-2.5 font-mono">${esc(b.date)}<br><span class="text-slate-500">${b.startTime} ~ ${b.endTime}</span></td>
+      <td class="p-2.5 font-mono">
+        ${isMulti ? `${esc(b.startDate)} ~ ${esc(b.endDate)}` : esc(b.startDate)}<br>
+        <span class="text-slate-500">${b.startTime} ~ ${b.endTime}</span>
+      </td>
       <td class="p-2.5"><b>${esc(b.userName)}</b><br><span class="text-slate-500">${esc(b.contact)}</span></td>
       <td class="p-2.5 text-slate-600">${esc(b.passengers || '-')}</td>
       <td class="p-2.5"><b>${esc(b.destination)}</b><br><span class="text-slate-500">${esc(b.purpose || '')}</span></td>
       <td class="p-2.5 text-slate-600">
-        ${isRet ? `${b.mileage ? b.mileage + 'km' : ''} ${b.fuelChecked ? '· 주유/카드OK' : ''}<br><span class="text-slate-400">${esc(b.returnNote || '')}</span>` : '-'}
+        ${isRet
+          ? `<div><b>${Number(b.mileage).toLocaleString()}km</b> · 잔액 <b>${Number(b.hipassBalance).toLocaleString()}원</b> · ${esc(b.parkingLocation)}</div>
+             ${extras ? `<div class="text-[11px] text-emerald-700 font-semibold">${esc(extras)}</div>` : ''}
+             ${b.returnNote ? `<div class="text-[11px] text-slate-400">${esc(b.returnNote)}</div>` : ''}`
+          : '-'}
       </td>
       <td class="p-2.5 text-right space-x-1 whitespace-nowrap">
         ${!isRet ? `<button onclick="openReturnModal('${b.id}')" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold hover:bg-emerald-700">반납</button>` : ''}
-        <button onclick="openBookingModal('${b.id}')" class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 font-semibold">수정</button>
+        ${isAdmin() ? `<button onclick="openExistingBookingModal('${b.id}')" class="px-2.5 py-1 rounded border border-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100 font-bold">수정</button>` : ''}
       </td>
     </tr>`;
   }).join('');
@@ -470,46 +620,83 @@ function renderAll() {
   renderHistory();
 }
 
-/* 모달 제어 */
-function openBookingModal(id = null, defaultCar = 'car1', defaultStart = '09:00', defaultDate = null) {
+function setFormDisabled(disabled) {
+  ['b-car', 'b-start-date', 'b-end-date', 'b-start', 'b-end', 'b-user', 'b-contact', 'b-passengers', 'b-dest', 'b-purpose'].forEach(id => {
+    $(id).disabled = disabled;
+  });
+}
+
+function openNewBookingModal(defaultCar = 'car1', defaultStart = '09:00', defaultDate = null) {
   $('b-car').innerHTML = state.cars.map(c => `<option value="${c.id}">${esc(c.name)} - ${esc(c.model)} (${esc(c.plate)})</option>`).join('');
-  if (id) {
-    const b = state.bookings.find(x => x.id === id);
-    if (!b) return;
-    $('modal-booking-title').innerText = '예약 정보 수정 / 취소';
-    $('b-id').value = b.id;
-    $('b-car').value = b.carId;
-    $('b-date').value = b.date;
-    $('b-start').value = b.startTime;
-    $('b-end').value = b.endTime;
-    $('b-user').value = b.userName;
-    $('b-contact').value = b.contact;
-    $('b-passengers').value = b.passengers;
-    $('b-dest').value = b.destination;
-    $('b-purpose').value = b.purpose;
+  setFormDisabled(false);
+  const baseDate = defaultDate || $('selected-date').value;
+  $('modal-booking-title').innerText = '법인차량 신규 예약';
+  $('readonly-notice').classList.add('hidden');
+  $('b-id').value = '';
+  $('b-car').value = defaultCar;
+  $('b-start-date').value = baseDate;
+  $('b-end-date').value = baseDate;
+  $('b-start').value = defaultStart;
+  const endH = Math.min(22, parseInt(defaultStart.split(':')[0], 10) + 2);
+  $('b-end').value = `${String(endH).padStart(2,'0')}:00`;
+  $('b-user').value = localStorage.getItem('car_last_user') || '';
+  $('b-contact').value = localStorage.getItem('car_last_contact') || '';
+  $('b-passengers').value = '';
+  $('b-dest').value = '';
+  $('b-purpose').value = '';
+
+  $('btn-delete-booking').classList.add('hidden');
+  $('btn-save-booking').classList.remove('hidden');
+  $('btn-save-booking').innerText = '예약 등록하기';
+  $('btn-close-readonly').classList.add('hidden');
+  $('booking-modal').classList.remove('hidden');
+}
+
+function openExistingBookingModal(id) {
+  const b = state.bookings.find(x => x.id === id);
+  if (!b) return;
+  $('b-car').innerHTML = state.cars.map(c => `<option value="${c.id}">${esc(c.name)} - ${esc(c.model)} (${esc(c.plate)})</option>`).join('');
+
+  $('b-id').value = b.id;
+  $('b-car').value = b.carId;
+  $('b-start-date').value = b.startDate;
+  $('b-end-date').value = b.endDate;
+  $('b-start').value = b.startTime;
+  $('b-end').value = b.endTime;
+  $('b-user').value = b.userName;
+  $('b-contact').value = b.contact;
+  $('b-passengers').value = b.passengers;
+  $('b-dest').value = b.destination;
+  $('b-purpose').value = b.purpose;
+
+  if (isAdmin()) {
+    setFormDisabled(false);
+    $('modal-booking-title').innerText = '예약 내역 수정 / 취소 (Admin)';
+    $('readonly-notice').classList.add('hidden');
     $('btn-delete-booking').classList.remove('hidden');
+    $('btn-save-booking').classList.remove('hidden');
+    $('btn-save-booking').innerText = '수정 저장 (Admin)';
+    $('btn-close-readonly').classList.add('hidden');
   } else {
-    $('modal-booking-title').innerText = '법인차량 신규 예약';
-    $('b-id').value = '';
-    $('b-car').value = defaultCar;
-    $('b-date').value = defaultDate || $('selected-date').value;
-    $('b-start').value = defaultStart;
-    const endH = Math.min(22, parseInt(defaultStart.split(':')[0], 10) + 2);
-    $('b-end').value = `${String(endH).padStart(2,'0')}:00`;
-    $('b-user').value = localStorage.getItem('car_last_user') || '';
-    $('b-contact').value = localStorage.getItem('car_last_contact') || '';
-    $('b-passengers').value = '';
-    $('b-dest').value = '';
-    $('b-purpose').value = '';
+    setFormDisabled(true);
+    $('modal-booking-title').innerText = '예약 상세 정보 (조회 전용)';
+    $('readonly-notice').classList.remove('hidden');
     $('btn-delete-booking').classList.add('hidden');
+    $('btn-save-booking').classList.add('hidden');
+    $('btn-close-readonly').classList.remove('hidden');
   }
   $('booking-modal').classList.remove('hidden');
 }
 
 async function saveBooking() {
-  const id = $('b-id').value || ('bk_' + Date.now());
+  const existingId = $('b-id').value;
+  const isEdit = Boolean(existingId);
+  if (isEdit && !isAdmin()) { alert('수정 권한이 없습니다.'); return; }
+
+  const id = existingId || ('bk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
   const carId = $('b-car').value;
-  const date = $('b-date').value;
+  const startDate = $('b-start-date').value;
+  const endDate = $('b-end-date').value || startDate;
   const startTime = $('b-start').value;
   const endTime = $('b-end').value;
   const userName = $('b-user').value.trim();
@@ -518,75 +705,108 @@ async function saveBooking() {
   const destination = $('b-dest').value.trim();
   const purpose = $('b-purpose').value.trim();
 
-  if (!date || !userName || !contact || !destination) {
-    alert('사용일자, 예약자, 연락처, 목적지는 필수 입력 항목입니다.');
-    return;
-  }
-  if (startTime >= endTime) {
-    alert('반납시간은 시작시간보다 늦어야 합니다.');
+  if (!startDate || !endDate || !userName || !contact || !destination) {
+    alert('출발일, 반납일, 예약자, 연락처, 목적지는 필수 입력 항목입니다.');
     return;
   }
 
-  const conflict = state.bookings.find(b =>
-    b.id !== id && b.carId === carId && b.date === date && b.status !== 'returned' &&
-    startTime < b.endTime && endTime > b.startTime
-  );
+  const newStart = `${startDate} ${startTime}`;
+  const newEnd = `${endDate} ${endTime}`;
+  if (newStart >= newEnd) {
+    alert('반납일시가 출발일시보다 늦어야 합니다.');
+    return;
+  }
+
+  const conflict = state.bookings.find(b => {
+    if (b.id === id || b.carId !== carId || b.status === 'returned') return false;
+    const r = bookingRange(b);
+    return isRangeOverlap(newStart, newEnd, r.start, r.end);
+  });
   if (conflict) {
-    alert(`해당 시간대에 이미 예약이 있습니다.\n(${conflict.startTime}~${conflict.endTime} / ${conflict.userName} / ${conflict.destination})`);
+    alert(`해당 기간/시간대에 이미 예약이 있습니다.\n(${conflict.startDate} ${conflict.startTime} ~ ${conflict.endDate} ${conflict.endTime} / ${conflict.userName} / ${conflict.destination})`);
     return;
   }
 
-  localStorage.setItem('car_last_user', userName);
-  localStorage.setItem('car_last_contact', contact);
+  if (!isEdit) {
+    localStorage.setItem('car_last_user', userName);
+    localStorage.setItem('car_last_contact', contact);
+  }
 
-  const existing = state.bookings.find(x => x.id === id);
-  const booking = {
-    id, carId, date, startTime, endTime, userName, contact, passengers, destination, purpose,
-    status: existing ? existing.status : 'reserved',
-    mileage: existing ? existing.mileage : '',
-    fuelChecked: existing ? existing.fuelChecked : false,
-    returnNote: existing ? existing.returnNote : ''
-  };
-
+  const booking = { id, carId, startDate, endDate, startTime, endTime, userName, contact, passengers, destination, purpose };
   $('btn-save-booking').disabled = true;
-  const ok = await postData({ action: 'upsert', booking });
+  const ok = await postData({ action: isEdit ? 'adminUpdate' : 'create', booking });
   $('btn-save-booking').disabled = false;
   if (ok) closeModal('booking-modal');
 }
 
-async function deleteBooking() {
+async function adminDeleteBooking() {
+  if (!isAdmin()) return;
   const id = $('b-id').value;
-  if (!id || !confirm('이 예약을 취소(삭제)하시겠습니까?')) return;
-  const ok = await postData({ action: 'delete', id });
+  if (!id || !confirm('관리자 권한으로 이 예약을 삭제하시겠습니까?')) return;
+  const ok = await postData({ action: 'adminDelete', id });
   if (ok) closeModal('booking-modal');
+}
+
+function toggleOptional(type) {
+  if (type === 'hipass') {
+    const show = $('chk-hipass').checked;
+    $('r-hipass-charge').classList.toggle('hidden', !show);
+    if (!show) $('r-hipass-charge').value = '';
+  } else if (type === 'fuel') {
+    const show = $('chk-fuel').checked;
+    $('r-fuel-info').classList.toggle('hidden', !show);
+    if (!show) $('r-fuel-info').value = '';
+  }
 }
 
 function openReturnModal(id) {
   const b = state.bookings.find(x => x.id === id);
   if (!b) return;
+  const car = state.cars.find(c => c.id === b.carId) || { name: b.carId, model: '' };
   $('r-id').value = b.id;
-  $('r-mileage').value = b.mileage || '';
-  $('r-fuel').checked = true;
-  $('r-note').value = b.returnNote || '';
+  $('r-summary').innerText = `${car.name} (${car.model}) · ${b.startDate}~${b.endDate} · ${b.userName}`;
+
+  $('r-mileage').value = '';
+  $('r-hipass-bal').value = '';
+  $('r-parking').value = '';
+  $('chk-hipass').checked = false;
+  $('r-hipass-charge').value = '';
+  $('r-hipass-charge').classList.add('hidden');
+  $('chk-fuel').checked = false;
+  $('r-fuel-info').value = '';
+  $('r-fuel-info').classList.add('hidden');
+  $('chk-wash').checked = false;
+  $('r-note').value = '';
   $('return-modal').classList.remove('hidden');
 }
 
 async function submitReturn() {
   const id = $('r-id').value;
-  const b = state.bookings.find(x => x.id === id);
-  if (!b) return;
-  const updated = {
-    ...b,
-    status: 'returned',
-    mileage: $('r-mileage').value.trim(),
-    fuelChecked: $('r-fuel').checked,
-    returnNote: $('r-note').value.trim()
-  };
-  const ok = await postData({ action: 'upsert', booking: updated });
+  const mileage = $('r-mileage').value.trim();
+  const hipassBalance = $('r-hipass-bal').value.trim();
+  const parkingLocation = $('r-parking').value.trim();
+
+  if (!mileage || hipassBalance === '' || !parkingLocation) {
+    alert('필수 입력 항목(최종 주행거리, 하이패스 잔액, 주차 장소)을 모두 입력해 주세요.');
+    return;
+  }
+
+  const hipassCharge = $('chk-hipass').checked ? ($('r-hipass-charge').value.trim() || '충전완료') : '';
+  const fuelInfo = $('chk-fuel').checked ? ($('r-fuel-info').value.trim() || '주유완료') : '';
+  const carWash = $('chk-wash').checked;
+  const returnNote = $('r-note').value.trim();
+
+  $('btn-submit-return').disabled = true;
+  const ok = await postData({
+    action: 'return',
+    returnData: { id, mileage, hipassBalance, parkingLocation, hipassCharge, fuelInfo, carWash, returnNote }
+  });
+  $('btn-submit-return').disabled = false;
   if (ok) closeModal('return-modal');
 }
 
 function openCarSettings() {
+  if (!isAdmin()) return;
   $('car-settings-form').innerHTML = state.cars.map((c, idx) => `
     <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
       <div class="font-bold text-blue-800">${esc(c.name)} 설정</div>
@@ -606,6 +826,7 @@ function openCarSettings() {
 }
 
 async function saveCarSettings() {
+  if (!isAdmin()) return;
   const updatedCars = state.cars.map((c, idx) => ({
     ...c,
     model: $('set-model-' + idx).value.trim() || c.model,
@@ -639,14 +860,17 @@ function goToday() {
 }
 
 function exportCSV() {
-  const headers = ['상태', '차량', '차종', '사용일자', '시작시간', '반납시간', '예약자', '연락처', '동승자', '목적지', '용무/메모', '누적주행거리(km)', '주유/카드확인', '반납비고'];
+  const headers = [
+    '상태', '차량', '차종', '출발일', '반납일', '출발시간', '반납시간', '예약자', '연락처', '동승자', '목적지', '용무/메모',
+    '최종주행거리(km)', '하이패스잔액(원)', '주차장소', '하이패스충전', '주유내역', '세차여부', '반납비고'
+  ];
   const rows = state.bookings.map(b => {
     const car = state.cars.find(c => c.id === b.carId) || { name: b.carId, model: '' };
     return [
       b.status === 'returned' ? '반납완료' : '예약/운행',
-      car.name, car.model, b.date, b.startTime, b.endTime,
+      car.name, car.model, b.startDate, b.endDate, b.startTime, b.endTime,
       b.userName, b.contact, b.passengers, b.destination, b.purpose,
-      b.mileage, b.fuelChecked ? 'Y' : 'N', b.returnNote
+      b.mileage, b.hipassBalance, b.parkingLocation, b.hipassCharge, b.fuelInfo, b.carWash ? 'Y' : '', b.returnNote
     ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
   });
   const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
@@ -656,9 +880,9 @@ function exportCSV() {
   a.click();
 }
 
-/* 초기화 */
 $('selected-date').value = todayStr();
 initTimeSelects();
+updateAdminUI();
 fetchData();
 setInterval(fetchData, 60000);
 </script>
