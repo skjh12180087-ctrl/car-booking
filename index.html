@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="법인차량예약">
+<title>법인차량 실시간 배차·예약 시스템</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  body { font-family: 'Pretendard Variable', -apple-system, BlinkMacSystemFont, system-ui, sans-serif; background: #f1f5f9; color: #1e293b; }
+  .card-shadow { box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.06); }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+</style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+<header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+  <div class="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 rounded-lg bg-[#002c5f] text-white flex items-center justify-center font-black text-sm">CAR</div>
+      <div>
+        <h1 class="text-sm sm:text-base font-extrabold text-slate-900 leading-tight">법인차량 배차·예약 시스템</h1>
+        <p class="text-[11px] text-slate-500 hidden sm:block">1호차(K5) · 2호차(카니발) 실시간 배차 현황</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <span id="sync-badge" class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">동기화 대기</span>
+      <button onclick="fetchData()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700" title="새로고침">🔄</button>
+      <button onclick="openCarSettings()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700">⚙️ 차량설정</button>
+      <button onclick="openBookingModal()" class="px-3.5 py-1.5 rounded-lg bg-[#0055b8] hover:bg-[#004494] text-white text-xs font-bold shadow-sm">+ 차량 예약</button>
+    </div>
+  </div>
+</header>
+
+<main class="flex-1 max-w-6xl w-full mx-auto px-4 py-5 space-y-5">
+
+  <!-- 차량 실시간 상태 카드 -->
+  <section id="car-status-cards" class="grid grid-cols-1 md:grid-cols-2 gap-4"></section>
+
+  <!-- 날짜 및 탭 컨트롤 -->
+  <section class="bg-white border border-slate-200 rounded-2xl p-4 card-shadow space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+      <div class="flex items-center gap-2">
+        <button onclick="changeDate(-1)" class="w-8 h-8 rounded-lg border border-slate-200 hover:bg-slate-50 font-bold text-slate-600">◀</button>
+        <input type="date" id="selected-date" onchange="renderAll()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-bold text-slate-800 focus:outline-none focus:border-blue-600">
+        <button onclick="changeDate(1)" class="w-8 h-8 rounded-lg border border-slate-200 hover:bg-slate-50 font-bold text-slate-600">▶</button>
+        <button onclick="goToday()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">오늘</button>
+      </div>
+      <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+        <button id="tab-daily" onclick="setView('daily')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-blue-700 shadow-sm">일간 타임라인</button>
+        <button id="tab-weekly" onclick="setView('weekly')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600">주간 배차표</button>
+      </div>
+    </div>
+
+    <!-- 일간 타임라인 뷰 -->
+    <div id="view-daily" class="overflow-x-auto"></div>
+
+    <!-- 주간 배차표 뷰 -->
+    <div id="view-weekly" class="hidden overflow-x-auto"></div>
+  </section>
+
+  <!-- 운행 및 예약 내역 리스트 -->
+  <section class="bg-white border border-slate-200 rounded-2xl p-4 card-shadow space-y-3">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h2 class="text-sm font-extrabold text-slate-900">📋 전체 예약 및 운행 기록</h2>
+      <div class="flex items-center gap-2">
+        <select id="filter-car" onchange="renderHistory()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-medium">
+          <option value="all">전체 차량</option>
+          <option value="car1">1호차 (K5)</option>
+          <option value="car2">2호차 (카니발)</option>
+        </select>
+        <button onclick="exportCSV()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">📥 운행일지(CSV) 다운로드</button>
+      </div>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse text-xs">
+        <thead>
+          <tr class="bg-slate-50 border-y border-slate-200 text-slate-600">
+            <th class="p-2.5">상태</th>
+            <th class="p-2.5">차량</th>
+            <th class="p-2.5">운행일시</th>
+            <th class="p-2.5">예약자 / 연락처</th>
+            <th class="p-2.5">동승자</th>
+            <th class="p-2.5">목적지 / 용무</th>
+            <th class="p-2.5">반납정보</th>
+            <th class="p-2.5 text-right">관리</th>
+          </tr>
+        </thead>
+        <tbody id="history-tbody" class="divide-y divide-slate-100"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<!-- 예약 등록/수정 모달 -->
+<div id="booking-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
+    <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+      <h3 id="modal-booking-title" class="text-base font-extrabold text-slate-900">법인차량 예약하기</h3>
+      <button onclick="closeModal('booking-modal')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+    </div>
+    <input type="hidden" id="b-id">
+    <div class="space-y-3 text-xs">
+      <div>
+        <label class="block font-bold text-slate-700 mb-1">차량 선택 *</label>
+        <select id="b-car" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-bold"></select>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">사용일자 *</label>
+          <input type="date" id="b-date" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-semibold">
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">시작시간 *</label>
+          <select id="b-start" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-semibold"></select>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">반납시간 *</label>
+          <select id="b-end" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-xs font-semibold"></select>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">예약자 (성명/부서) *</label>
+          <input type="text" id="b-user" placeholder="예: 홍길동 차장 / 영업팀" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">연락처 (조율용) *</label>
+          <input type="text" id="b-contact" placeholder="예: 010-1234-5678" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+        </div>
+      </div>
+      <div>
+        <label class="block font-bold text-slate-700 mb-1">동승자 (없으면 비워둠)</label>
+        <input type="text" id="b-passengers" placeholder="예: 김대리, 이과장 (총 3명 탑승)" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+      </div>
+      <div>
+        <label class="block font-bold text-slate-700 mb-1">목적지 *</label>
+        <input type="text" id="b-dest" placeholder="예: 군산공장 / 거래처 미팅(대전)" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+      </div>
+      <div>
+        <label class="block font-bold text-slate-700 mb-1">운행 용무 및 합승/조율 메모</label>
+        <input type="text" id="b-purpose" placeholder="예: 오전 군산 출장 (동승 가능, 연락주세요)" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+      </div>
+    </div>
+    <div class="flex gap-2 pt-2">
+      <button id="btn-delete-booking" onclick="deleteBooking()" class="hidden px-4 py-2.5 rounded-xl bg-red-50 text-red-600 font-bold text-xs hover:bg-red-100">예약취소</button>
+      <button onclick="saveBooking()" id="btn-save-booking" class="flex-1 py-2.5 rounded-xl bg-[#0055b8] hover:bg-[#004494] text-white font-bold text-sm">저장하기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 반납 처리 모달 -->
+<div id="return-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl">
+    <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+      <h3 class="text-base font-extrabold text-slate-900">차량 반납 확인</h3>
+      <button onclick="closeModal('return-modal')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+    </div>
+    <input type="hidden" id="r-id">
+    <div class="space-y-3 text-xs">
+      <div>
+        <label class="block font-bold text-slate-700 mb-1">반납 시 누적 주행거리 (km)</label>
+        <input type="number" id="r-mileage" placeholder="예: 45230" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+      </div>
+      <label class="flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+        <input type="checkbox" id="r-fuel" class="rounded text-blue-600">
+        <span>주유 및 하이패스 카드 원위치 확인 완료</span>
+      </label>
+      <div>
+        <label class="block font-bold text-slate-700 mb-1">주차 위치 및 특이사항</label>
+        <input type="text" id="r-note" placeholder="예: 지하 2층 B3 구역 주차 / 이상없음" class="w-full border border-slate-300 rounded-xl px-3 py-2">
+      </div>
+    </div>
+    <button onclick="submitReturn()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">반납 완료 처리</button>
+  </div>
+</div>
+
+<!-- 차량 설정 모달 -->
+<div id="car-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl">
+    <div class="flex justify-between items-center border-b border-slate-100 pb-2">
+      <h3 class="text-base font-extrabold text-slate-900">법인차량 정보 설정</h3>
+      <button onclick="closeModal('car-modal')" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+    </div>
+    <div id="car-settings-form" class="space-y-3 text-xs"></div>
+    <button onclick="saveCarSettings()" class="w-full py-2.5 rounded-xl bg-[#0055b8] text-white font-bold text-sm">설정 저장</button>
+  </div>
+</div>
+
+<script>
+/* ===== 1. Apps Script 웹 앱 URL 적용 완료 ===== */
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw_4yM2aScpJ24zdJzR_d1U3iN-3lOCogR8IV4NOLAJUoRgLgFWaWrVOsjhvxZF0w8m/exec';
+const SHEET_KEY = 'company-car-2026';
+
+let state = {
+  cars: [
+    { id: 'car1', name: '1호차', model: '기아 K5', plate: '12가 3456' },
+    { id: 'car2', name: '2호차', model: '기아 카니발', plate: '78나 9012' }
+  ],
+  bookings: [],
+  view: 'daily'
+};
+
+const $ = id => document.getElementById(id);
+const todayStr = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+/* 시간 옵션 초기화 (07:00 ~ 22:00, 30분 단위) */
+function initTimeSelects() {
+  const times = [];
+  for (let h = 7; h <= 22; h++) {
+    times.push(`${String(h).padStart(2,'0')}:00`);
+    if (h < 22) times.push(`${String(h).padStart(2,'0')}:30`);
+  }
+  $('b-start').innerHTML = times.slice(0, -1).map(t => `<option value="${t}">${t}</option>`).join('');
+  $('b-end').innerHTML = times.slice(1).map(t => `<option value="${t}">${t}</option>`).join('');
+}
+
+function setSyncStatus(text, type) {
+  const el = $('sync-badge');
+  el.innerText = text;
+  el.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full ' + (
+    type === 'ok' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
+    type === 'loading' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
+    'bg-red-50 text-red-700 border border-red-200'
+  );
+}
+
+/* 구글 시트 데이터 조회 */
+async function fetchData() {
+  setSyncStatus('동기화 중...', 'loading');
+  try {
+    const res = await fetch(SCRIPT_URL);
+    const json = await res.json();
+    if (json.ok) {
+      if (json.cars && json.cars.length) state.cars = json.cars;
+      state.bookings = (json.bookings || []).map(b => ({
+        ...b,
+        date: String(b.date).slice(0, 10),
+        startTime: String(b.startTime).slice(0, 5),
+        endTime: String(b.endTime).slice(0, 5),
+        fuelChecked: b.fuelChecked === 'Y' || b.fuelChecked === true
+      }));
+      setSyncStatus('실시간 동기화됨', 'ok');
+      renderAll();
+    } else {
+      setSyncStatus('데이터 오류', 'err');
+    }
+  } catch (e) {
+    setSyncStatus('연결 오류', 'err');
+  }
+}
+
+/* 구글 시트 데이터 전송 */
+async function postData(payload) {
+  setSyncStatus('저장 중...', 'loading');
+  try {
+    const res = await fetch(SCRIPT_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ key: SHEET_KEY, ...payload })
+    });
+    const json = await res.json();
+    if (!json.ok) {
+      if (json.error === 'CONFLICT') {
+        alert('방금 다른 직원이 해당 시간대에 먼저 예약을 완료했습니다. 현황을 새로고침합니다.');
+      } else {
+        alert('저장 중 오류가 발생했습니다.');
+      }
+      await fetchData();
+      return false;
+    }
+    await fetchData();
+    return true;
+  } catch (e) {
+    setSyncStatus('저장 실패', 'err');
+    alert('네트워크 오류가 발생했습니다.');
+    return false;
+  }
+}
+
+/* 상단 실시간 차량 상태 카드 */
+function renderStatusCards() {
+  const now = new Date();
+  const curDate = todayStr();
+  const curTime = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+
+  $('car-status-cards').innerHTML = state.cars.map(car => {
+    const active = state.bookings.find(b =>
+      b.carId === car.id && b.date === curDate && b.status !== 'returned' &&
+      b.startTime <= curTime && curTime < b.endTime
+    );
+    const next = state.bookings
+      .filter(b => b.carId === car.id && b.date === curDate && b.status !== 'returned' && b.startTime > curTime)
+      .sort((a, b) => a.startTime.localeCompare(b.startTime))[0];
+
+    return `
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 card-shadow flex flex-col justify-between gap-3">
+        <div class="flex items-start justify-between">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-base font-black text-slate-900">${esc(car.name)}</span>
+              <span class="text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">${esc(car.model)}</span>
+            </div>
+            <div class="text-xs text-slate-400 mt-0.5">차량번호: ${esc(car.plate)}</div>
+          </div>
+          ${active
+            ? `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">🚗 운행 중 (~${active.endTime})</span>`
+            : `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">✅ 현재 예약 가능</span>`
+          }
+        </div>
+        <div class="bg-slate-50 rounded-xl p-3 text-xs space-y-1">
+          ${active
+            ? `<div class="font-bold text-slate-800">운행자: ${esc(active.userName)} (${esc(active.contact)})</div>
+               <div class="text-slate-600">목적지: ${esc(active.destination)} ${active.passengers ? `· 동승: ${esc(active.passengers)}` : ''}</div>`
+            : `<div class="text-slate-500">현재 주차장 대기 중입니다.</div>`
+          }
+          ${next ? `<div class="text-blue-700 font-semibold pt-1 border-t border-slate-200/60">다음 예약: ${next.startTime}~${next.endTime} (${esc(next.userName)} / ${esc(next.destination)})</div>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+/* 일간 타임라인 (08:00 ~ 20:00) */
+function renderDaily() {
+  const date = $('selected-date').value;
+  const hours = Array.from({ length: 13 }, (_, i) => i + 8);
+
+  let html = `<table class="w-full min-w-[760px] border-collapse text-xs">
+    <thead>
+      <tr class="bg-slate-50 border-b border-slate-200 text-slate-500">
+        <th class="p-2.5 text-left w-36 border-r border-slate-200">차량</th>
+        ${hours.map(h => `<th class="p-2 text-center border-r border-slate-100 font-mono">${String(h).padStart(2,'0')}시</th>`).join('')}
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-200">`;
+
+  state.cars.forEach(car => {
+    const dayBookings = state.bookings.filter(b => b.carId === car.id && b.date === date);
+    html += `<tr>
+      <td class="p-3 border-r border-slate-200 bg-slate-50/50">
+        <div class="font-extrabold text-slate-900">${esc(car.name)}</div>
+        <div class="text-[11px] text-slate-500">${esc(car.model)}</div>
+      </td>
+      ${hours.map(h => {
+        const slotStart = `${String(h).padStart(2,'0')}:00`;
+        const slotEnd = `${String(h+1).padStart(2,'0')}:00`;
+        const found = dayBookings.find(b => b.startTime < slotEnd && b.endTime > slotStart);
+        if (found) {
+          const isReturned = found.status === 'returned';
+          return `<td onclick="openBookingModal('${found.id}')" class="p-1 border-r border-slate-100 cursor-pointer">
+            <div class="h-12 rounded-lg p-1.5 flex flex-col justify-center ${isReturned ? 'bg-slate-200 text-slate-600' : 'bg-blue-600 text-white'} hover:opacity-90" title="${esc(found.userName)} / ${esc(found.destination)}">
+              <div class="font-bold truncate">${esc(found.userName.split('/')[0])}</div>
+              <div class="text-[10px] opacity-85 truncate">${esc(found.destination)}</div>
+            </div>
+          </td>`;
+        }
+        return `<td onclick="openBookingModal(null, '${car.id}', '${slotStart}')" class="p-1 border-r border-slate-100 cursor-pointer hover:bg-blue-50/70 group">
+          <div class="h-12 rounded-lg flex items-center justify-center text-[10px] text-transparent group-hover:text-blue-600 font-bold">+예약</div>
+        </td>`;
+      }).join('')}
+    </tr>`;
+  });
+
+  html += `</tbody></table>`;
+  $('view-daily').innerHTML = html;
+}
+
+/* 주간 배차표 */
+function renderWeekly() {
+  const base = new Date($('selected-date').value);
+  const day = base.getDay();
+  const diff = base.getDate() - day + (day === 0 ? -6 : 1);
+  const monday = new Date(base.setDate(diff));
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    const str = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    const names = ['일','월','화','수','목','금','토'];
+    return { str, label: `${d.getMonth()+1}/${d.getDate()}(${names[d.getDay()]})` };
+  });
+
+  let html = `<table class="w-full min-w-[800px] border-collapse text-xs">
+    <thead>
+      <tr class="bg-slate-50 border-b border-slate-200">
+        <th class="p-2.5 text-left w-32 border-r border-slate-200">차량</th>
+        ${days.map(d => `<th class="p-2 text-center border-r border-slate-100 ${d.str === todayStr() ? 'bg-blue-50 text-blue-700 font-extrabold' : ''}">${d.label}</th>`).join('')}
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-slate-200">`;
+
+  state.cars.forEach(car => {
+    html += `<tr>
+      <td class="p-3 border-r border-slate-200 bg-slate-50/50 align-top">
+        <div class="font-extrabold text-slate-900">${esc(car.name)}</div>
+        <div class="text-[11px] text-slate-500">${esc(car.model)}</div>
+      </td>
+      ${days.map(d => {
+        const list = state.bookings
+          .filter(b => b.carId === car.id && b.date === d.str)
+          .sort((a, b) => a.startTime.localeCompare(b.startTime));
+        return `<td class="p-1.5 border-r border-slate-100 align-top space-y-1 min-h-[80px]">
+          ${list.map(b => `
+            <div onclick="openBookingModal('${b.id}')" class="p-1.5 rounded-lg border cursor-pointer ${b.status === 'returned' ? 'bg-slate-100 border-slate-200 text-slate-500' : 'bg-blue-50 border-blue-200 text-blue-900 hover:bg-blue-100'}">
+              <div class="font-bold">${b.startTime}~${b.endTime}</div>
+              <div class="truncate font-semibold">${esc(b.userName)}</div>
+              <div class="truncate text-[10px] opacity-80">${esc(b.destination)}</div>
+            </div>
+          `).join('')}
+          <button onclick="openBookingModal(null, '${car.id}', '09:00', '${d.str}')" class="w-full py-1 text-[10px] text-slate-400 hover:text-blue-600 hover:bg-slate-50 rounded">+ 추가</button>
+        </td>`;
+      }).join('')}
+    </tr>`;
+  });
+
+  html += `</tbody></table>`;
+  $('view-weekly').innerHTML = html;
+}
+
+/* 하단 전체 예약 내역 */
+function renderHistory() {
+  const filter = $('filter-car').value;
+  const list = state.bookings
+    .filter(b => filter === 'all' || b.carId === filter)
+    .sort((a, b) => (b.date + b.startTime).localeCompare(a.date + a.startTime));
+
+  if (!list.length) {
+    $('history-tbody').innerHTML = `<tr><td colspan="8" class="p-6 text-center text-slate-400">등록된 예약 내역이 없습니다.</td></tr>`;
+    return;
+  }
+
+  $('history-tbody').innerHTML = list.map(b => {
+    const car = state.cars.find(c => c.id === b.carId) || { name: b.carId, model: '' };
+    const isRet = b.status === 'returned';
+    return `<tr class="hover:bg-slate-50">
+      <td class="p-2.5">
+        ${isRet
+          ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold">반납완료</span>`
+          : `<span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-bold">예약/운행</span>`
+        }
+      </td>
+      <td class="p-2.5 font-bold text-slate-800">${esc(car.name)} <span class="text-slate-400 font-normal">(${esc(car.model)})</span></td>
+      <td class="p-2.5 font-mono">${esc(b.date)}<br><span class="text-slate-500">${b.startTime} ~ ${b.endTime}</span></td>
+      <td class="p-2.5"><b>${esc(b.userName)}</b><br><span class="text-slate-500">${esc(b.contact)}</span></td>
+      <td class="p-2.5 text-slate-600">${esc(b.passengers || '-')}</td>
+      <td class="p-2.5"><b>${esc(b.destination)}</b><br><span class="text-slate-500">${esc(b.purpose || '')}</span></td>
+      <td class="p-2.5 text-slate-600">
+        ${isRet ? `${b.mileage ? b.mileage + 'km' : ''} ${b.fuelChecked ? '· 주유/카드OK' : ''}<br><span class="text-slate-400">${esc(b.returnNote || '')}</span>` : '-'}
+      </td>
+      <td class="p-2.5 text-right space-x-1 whitespace-nowrap">
+        ${!isRet ? `<button onclick="openReturnModal('${b.id}')" class="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold hover:bg-emerald-700">반납</button>` : ''}
+        <button onclick="openBookingModal('${b.id}')" class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 font-semibold">수정</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function renderAll() {
+  renderStatusCards();
+  if (state.view === 'daily') renderDaily();
+  else renderWeekly();
+  renderHistory();
+}
+
+/* 모달 제어 */
+function openBookingModal(id = null, defaultCar = 'car1', defaultStart = '09:00', defaultDate = null) {
+  $('b-car').innerHTML = state.cars.map(c => `<option value="${c.id}">${esc(c.name)} - ${esc(c.model)} (${esc(c.plate)})</option>`).join('');
+  if (id) {
+    const b = state.bookings.find(x => x.id === id);
+    if (!b) return;
+    $('modal-booking-title').innerText = '예약 정보 수정 / 취소';
+    $('b-id').value = b.id;
+    $('b-car').value = b.carId;
+    $('b-date').value = b.date;
+    $('b-start').value = b.startTime;
+    $('b-end').value = b.endTime;
+    $('b-user').value = b.userName;
+    $('b-contact').value = b.contact;
+    $('b-passengers').value = b.passengers;
+    $('b-dest').value = b.destination;
+    $('b-purpose').value = b.purpose;
+    $('btn-delete-booking').classList.remove('hidden');
+  } else {
+    $('modal-booking-title').innerText = '법인차량 신규 예약';
+    $('b-id').value = '';
+    $('b-car').value = defaultCar;
+    $('b-date').value = defaultDate || $('selected-date').value;
+    $('b-start').value = defaultStart;
+    const endH = Math.min(22, parseInt(defaultStart.split(':')[0], 10) + 2);
+    $('b-end').value = `${String(endH).padStart(2,'0')}:00`;
+    $('b-user').value = localStorage.getItem('car_last_user') || '';
+    $('b-contact').value = localStorage.getItem('car_last_contact') || '';
+    $('b-passengers').value = '';
+    $('b-dest').value = '';
+    $('b-purpose').value = '';
+    $('btn-delete-booking').classList.add('hidden');
+  }
+  $('booking-modal').classList.remove('hidden');
+}
+
+async function saveBooking() {
+  const id = $('b-id').value || ('bk_' + Date.now());
+  const carId = $('b-car').value;
+  const date = $('b-date').value;
+  const startTime = $('b-start').value;
+  const endTime = $('b-end').value;
+  const userName = $('b-user').value.trim();
+  const contact = $('b-contact').value.trim();
+  const passengers = $('b-passengers').value.trim();
+  const destination = $('b-dest').value.trim();
+  const purpose = $('b-purpose').value.trim();
+
+  if (!date || !userName || !contact || !destination) {
+    alert('사용일자, 예약자, 연락처, 목적지는 필수 입력 항목입니다.');
+    return;
+  }
+  if (startTime >= endTime) {
+    alert('반납시간은 시작시간보다 늦어야 합니다.');
+    return;
+  }
+
+  const conflict = state.bookings.find(b =>
+    b.id !== id && b.carId === carId && b.date === date && b.status !== 'returned' &&
+    startTime < b.endTime && endTime > b.startTime
+  );
+  if (conflict) {
+    alert(`해당 시간대에 이미 예약이 있습니다.\n(${conflict.startTime}~${conflict.endTime} / ${conflict.userName} / ${conflict.destination})`);
+    return;
+  }
+
+  localStorage.setItem('car_last_user', userName);
+  localStorage.setItem('car_last_contact', contact);
+
+  const existing = state.bookings.find(x => x.id === id);
+  const booking = {
+    id, carId, date, startTime, endTime, userName, contact, passengers, destination, purpose,
+    status: existing ? existing.status : 'reserved',
+    mileage: existing ? existing.mileage : '',
+    fuelChecked: existing ? existing.fuelChecked : false,
+    returnNote: existing ? existing.returnNote : ''
+  };
+
+  $('btn-save-booking').disabled = true;
+  const ok = await postData({ action: 'upsert', booking });
+  $('btn-save-booking').disabled = false;
+  if (ok) closeModal('booking-modal');
+}
+
+async function deleteBooking() {
+  const id = $('b-id').value;
+  if (!id || !confirm('이 예약을 취소(삭제)하시겠습니까?')) return;
+  const ok = await postData({ action: 'delete', id });
+  if (ok) closeModal('booking-modal');
+}
+
+function openReturnModal(id) {
+  const b = state.bookings.find(x => x.id === id);
+  if (!b) return;
+  $('r-id').value = b.id;
+  $('r-mileage').value = b.mileage || '';
+  $('r-fuel').checked = true;
+  $('r-note').value = b.returnNote || '';
+  $('return-modal').classList.remove('hidden');
+}
+
+async function submitReturn() {
+  const id = $('r-id').value;
+  const b = state.bookings.find(x => x.id === id);
+  if (!b) return;
+  const updated = {
+    ...b,
+    status: 'returned',
+    mileage: $('r-mileage').value.trim(),
+    fuelChecked: $('r-fuel').checked,
+    returnNote: $('r-note').value.trim()
+  };
+  const ok = await postData({ action: 'upsert', booking: updated });
+  if (ok) closeModal('return-modal');
+}
+
+function openCarSettings() {
+  $('car-settings-form').innerHTML = state.cars.map((c, idx) => `
+    <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+      <div class="font-bold text-blue-800">${esc(c.name)} 설정</div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[11px] text-slate-500">차종명</label>
+          <input type="text" id="set-model-${idx}" value="${esc(c.model)}" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white">
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-500">차량번호</label>
+          <input type="text" id="set-plate-${idx}" value="${esc(c.plate)}" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white">
+        </div>
+      </div>
+    </div>
+  `).join('');
+  $('car-modal').classList.remove('hidden');
+}
+
+async function saveCarSettings() {
+  const updatedCars = state.cars.map((c, idx) => ({
+    ...c,
+    model: $('set-model-' + idx).value.trim() || c.model,
+    plate: $('set-plate-' + idx).value.trim() || c.plate
+  }));
+  const ok = await postData({ action: 'updateCars', cars: updatedCars });
+  if (ok) closeModal('car-modal');
+}
+
+function closeModal(id) { $(id).classList.add('hidden'); }
+
+function setView(v) {
+  state.view = v;
+  $('tab-daily').className = v === 'daily' ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-blue-700 shadow-sm' : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600';
+  $('tab-weekly').className = v === 'weekly' ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-blue-700 shadow-sm' : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600';
+  $('view-daily').classList.toggle('hidden', v !== 'daily');
+  $('view-weekly').classList.toggle('hidden', v !== 'weekly');
+  renderAll();
+}
+
+function changeDate(delta) {
+  const d = new Date($('selected-date').value);
+  d.setDate(d.getDate() + delta);
+  $('selected-date').value = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  renderAll();
+}
+
+function goToday() {
+  $('selected-date').value = todayStr();
+  renderAll();
+}
+
+function exportCSV() {
+  const headers = ['상태', '차량', '차종', '사용일자', '시작시간', '반납시간', '예약자', '연락처', '동승자', '목적지', '용무/메모', '누적주행거리(km)', '주유/카드확인', '반납비고'];
+  const rows = state.bookings.map(b => {
+    const car = state.cars.find(c => c.id === b.carId) || { name: b.carId, model: '' };
+    return [
+      b.status === 'returned' ? '반납완료' : '예약/운행',
+      car.name, car.model, b.date, b.startTime, b.endTime,
+      b.userName, b.contact, b.passengers, b.destination, b.purpose,
+      b.mileage, b.fuelChecked ? 'Y' : 'N', b.returnNote
+    ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',');
+  });
+  const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+  a.download = `법인차량_운행일지_${todayStr()}.csv`;
+  a.click();
+}
+
+/* 초기화 */
+$('selected-date').value = todayStr();
+initTimeSelects();
+fetchData();
+setInterval(fetchData, 60000);
+</script>
+</body>
+</html>
